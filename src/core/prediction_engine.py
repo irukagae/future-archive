@@ -5,11 +5,11 @@ from src.core.event_bus import EventTypes
 
 class PendingPrediction:
     def __init__(self, expected_event_type, expected_behavior_text, time_window_seconds, confidence,
-                 verification_lambda):
+                 verification_lambda, creation_time):
         self.id = f"PRD-{random.randint(1000, 9999)}"
         self.expected_event_type = expected_event_type
         self.expected_behavior = expected_behavior_text
-        self.creation_time = time.time()
+        self.creation_time = creation_time
         self.expiry_time = self.creation_time + time_window_seconds
         self.time_window = time_window_seconds
         self.confidence = confidence
@@ -21,13 +21,14 @@ class PendingPrediction:
 
 
 class PredictionEngine:
-    def __init__(self, event_bus, memory):
+    def __init__(self, event_bus, memory, clock=time.monotonic):
         self.event_bus = event_bus
         self.memory = memory
+        self.clock = clock
         self.pending_predictions = []
 
         # Cooldown to prevent prediction spam. (Set short for testing, normally ~1800s)
-        self.last_prediction_time = 0
+        self.last_prediction_time = None
         self.cooldown_seconds = 60
 
         self._subscribe()
@@ -41,17 +42,18 @@ class PredictionEngine:
             EventTypes.IDLE_STARTED,
             EventTypes.IDLE_ENDED
         ]
-        for e in events_to_watch:
-            self.event_bus.subscribe(e, lambda ev=e, p=None: self._on_event(ev, p))
+        for event_type in events_to_watch:
+            self.event_bus.subscribe(event_type, self._on_event)
 
     def _on_event(self, event_type, payload):
         """Processes an event: first checks if it resolves a prediction, then checks if it sparks a new one."""
+        now = self.clock()
+        self._expire_predictions(now)
         self._check_resolutions(event_type, payload)
-        self._evaluate_heuristics(event_type, payload)
+        self._evaluate_heuristics(event_type, payload, now)
 
     def _check_resolutions(self, event_type, payload):
         """Check if the current event verifies any pending predictions."""
-        now = time.time()
         for pred in self.pending_predictions:
             if pred.status == "Pending" and pred.expected_event_type == event_type:
                 # Run the lambda logic to see if it matches exactly what we predicted
@@ -59,10 +61,9 @@ class PredictionEngine:
                     pred.status = "Confirmed"
                     self._publish_result(EventTypes.PREDICTION_VERIFIED, pred)
 
-    def _evaluate_heuristics(self, event_type, payload):
+    def _evaluate_heuristics(self, event_type, payload, now):
         """Determines if current behavior warrants a new prediction."""
-        now = time.time()
-        if (now - self.last_prediction_time) < self.cooldown_seconds:
+        if self.last_prediction_time is not None and now - self.last_prediction_time < self.cooldown_seconds:
             return
 
         new_pred = None
@@ -72,6 +73,7 @@ class PredictionEngine:
         if event_type in [EventTypes.BACKSPACE_BURST, EventTypes.HIGH_VELOCITY_TYPING]:
             if self.memory.current_sector == "Coding":
                 new_pred = PendingPrediction(
+                    creation_time=now,
                     expected_event_type=EventTypes.WINDOW_CHANGED,
                     expected_behavior_text="Sector Shift to Browser for external knowledge acquisition",
                     time_window_seconds=90,
@@ -84,6 +86,7 @@ class PredictionEngine:
         elif event_type == EventTypes.IDLE_ENDED:
             if self.memory.idle_count >= 2:
                 new_pred = PendingPrediction(
+                    creation_time=now,
                     expected_event_type=EventTypes.IDLE_STARTED,
                     expected_behavior_text="Subject will enter another Hibernation State",
                     time_window_seconds=120,
@@ -98,6 +101,7 @@ class PredictionEngine:
             prev_sector = self.memory.prev_sector
             if prev_sector == "Media" and self.memory.get_app_visits(prev_app) >= 2:
                 new_pred = PendingPrediction(
+                    creation_time=now,
                     expected_event_type=EventTypes.WINDOW_CHANGED,
                     expected_behavior_text=f"Return to {prev_app} ({prev_sector} Sector)",
                     time_window_seconds=180,
@@ -113,7 +117,9 @@ class PredictionEngine:
 
     def poll(self):
         """Checks for expired predictions (Averted Destiny). Called by the main loop."""
-        now = time.time()
+        self._expire_predictions(self.clock())
+
+    def _expire_predictions(self, now):
         for pred in self.pending_predictions:
             if pred.status == "Pending" and now > pred.expiry_time:
                 pred.status = "Averted"
