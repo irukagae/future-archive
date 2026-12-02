@@ -77,9 +77,9 @@ class NotificationManager(QObject):
                 self.overlay.force_finish()
 
         elif priority == Priority.NORMAL:
-            if self.current_priority in [Priority.CRITICAL, Priority.HIGH]:
-                # Routine data is obsolete if we are currently looking at something important. Discard.
-                pass
+            if self.queue or self.current_priority in [Priority.CRITICAL, Priority.HIGH]:
+                # A routine card must also yield while the overlay fades for a queued forecast.
+                return
             elif self.current_priority == Priority.NORMAL:
                 # Interrupt and replace the current routine notification (Crossfade)
                 self.overlay.interrupt_card(parsed_data, duration)

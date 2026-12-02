@@ -9,8 +9,9 @@ class TimelineState:
 
 
 class TimelineEngine:
-    def __init__(self, event_bus):
+    def __init__(self, event_bus, clock=time.monotonic):
         self.event_bus = event_bus
+        self.clock = clock
 
         # Core State
         self.score = 85
@@ -22,7 +23,7 @@ class TimelineEngine:
         self.lowest_score = self.score
 
         # Drift configuration
-        self.last_drift_time = time.time()
+        self.last_drift_time = self.clock()
         self.drift_interval_seconds = 10.0  # Apply natural drift every 10 seconds
 
         self._subscribe_to_events()
@@ -111,7 +112,7 @@ class TimelineEngine:
 
     def poll(self):
         """Handles natural drift towards the baseline."""
-        now = time.time()
+        now = self.clock()
         if (now - self.last_drift_time) >= self.drift_interval_seconds:
             self.last_drift_time = now
 

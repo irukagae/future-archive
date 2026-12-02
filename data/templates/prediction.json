@@ -1,7 +1,7 @@
 {
     "PredictionRegistered": [
         {
-            "behavior": "Recovered archives indicate a {confidence}% probability of the following event: {expected_behavior}.",
+            "behavior": "Recovered archives assign the following event a probability of {confidence}%: {expected_behavior}.",
             "conclusion_label": "Temporal Forecast",
             "conclusion_text": "Awaiting subject alignment with Timeline 83-B parameters within {time_window} seconds."
         },

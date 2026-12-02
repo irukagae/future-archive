@@ -15,20 +15,16 @@ class TemplateEngine:
         self._load_templates()
 
     def _load_templates(self):
-        if not os.path.exists(self.templates_dir):
-            return
         for filename in os.listdir(self.templates_dir):
-            if filename.endswith(".json"):
+            if filename.endswith(".json") and filename != "lore.json":
                 filepath = os.path.join(self.templates_dir, filename)
-                try:
-                    with open(filepath, 'r', encoding='utf-8') as f:
+                with open(filepath, 'r', encoding='utf-8') as f:
+                    try:
                         file_data = json.load(f)
-                        for event_type, template_list in file_data.items():
-                            if event_type not in self.templates:
-                                self.templates[event_type] = []
-                            self.templates[event_type].extend(template_list)
-                except Exception as e:
-                    pass
+                    except ValueError as exc:
+                        raise ValueError(f"Invalid transmission template {filepath}: {exc}") from exc
+                    for event_type, template_list in file_data.items():
+                        self.templates.setdefault(event_type, []).extend(template_list)
 
     def generate_transmission(self, template_key, payload):
         """Attempts to find a template matching the key. Returns None if not found."""

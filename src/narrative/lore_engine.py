@@ -36,8 +36,8 @@ class LoreEngine:
 
         # Check for repeated behavioral loops provided by Temporal Memory
         visit_count = payload.get("visit_count", 0)
-        idle_count = payload.get("idle_count_ordinal", "1st")
-        if visit_count >= 3 or not idle_count.startswith("1"):
+        repeated_idle = event_type == EventTypes.IDLE_ENDED and payload.get("idle_count", 0) >= 3
+        if visit_count >= 3 or repeated_idle:
             return "repeated_loop"
 
         return "generic"
