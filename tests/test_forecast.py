@@ -9,7 +9,7 @@ from src.ui.parser import TransmissionParser
 class ForecastTests(unittest.TestCase):
     def test_replay_transmissions(self):
         for scenario, seconds, verdict in [
-            ("on-time", 30, "PREDICTION VERIFIED"),
+            ("on-time", 31, "PREDICTION VERIFIED"),
             ("stay", 90.5, "TIMELINE DEVIATION"),
             ("late", 90.5, "TIMELINE DEVIATION"),
         ]:
@@ -48,4 +48,4 @@ class ForecastTests(unittest.TestCase):
         for _ in range(3):
             session.bus.publish(EventTypes.IDLE_STARTED)
             session.bus.publish(EventTypes.IDLE_ENDED, {"formatted_duration": "5 seconds", "idle_duration_seconds": 5})
-        self.assertIn("3rd hibernation cycle", TransmissionParser.parse(messages[-1])["behavior"])
+        self.assertIn("3rd hibernation cycle", TransmissionParser.parse(messages[-1].text)["behavior"])

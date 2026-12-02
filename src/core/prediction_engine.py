@@ -5,7 +5,8 @@ from src.core.event_bus import EventTypes
 
 class PendingPrediction:
     def __init__(self, expected_event_type, expected_behavior_text, time_window_seconds, confidence,
-                 verification_lambda, creation_time):
+                 verification_lambda, creation_time, forecast_kind):
+        self.forecast_kind = forecast_kind
         self.id = f"PRD-{random.randint(1000, 9999)}"
         self.expected_event_type = expected_event_type
         self.expected_behavior = expected_behavior_text
@@ -75,7 +76,8 @@ class PredictionEngine:
                 new_pred = PendingPrediction(
                     creation_time=now,
                     expected_event_type=EventTypes.WINDOW_CHANGED,
-                    expected_behavior_text="Sector Shift to Browser for external knowledge acquisition",
+                    expected_behavior_text="a sector shift from the editor to a browser",
+                    forecast_kind="browser_research",
                     time_window_seconds=90,
                     confidence=88,
                     verification_lambda=lambda p: p.get("category", "").lower() == "browser"
@@ -89,6 +91,7 @@ class PredictionEngine:
                     creation_time=now,
                     expected_event_type=EventTypes.IDLE_STARTED,
                     expected_behavior_text="Subject will enter another Hibernation State",
+                    forecast_kind="hibernation",
                     time_window_seconds=120,
                     confidence=74,
                     verification_lambda=lambda p: True
@@ -104,6 +107,7 @@ class PredictionEngine:
                     creation_time=now,
                     expected_event_type=EventTypes.WINDOW_CHANGED,
                     expected_behavior_text=f"Return to {prev_app} ({prev_sector} Sector)",
+                    forecast_kind="media_return",
                     time_window_seconds=180,
                     confidence=92,
                     verification_lambda=lambda p: p.get("app_name") == prev_app
@@ -128,6 +132,7 @@ class PredictionEngine:
     def _publish_result(self, event_type, pred):
         payload = {
             "prediction_id": pred.id,
+            "forecast_kind": pred.forecast_kind,
             "expected_behavior": pred.expected_behavior,
             "confidence": pred.confidence,
             "time_window": pred.time_window

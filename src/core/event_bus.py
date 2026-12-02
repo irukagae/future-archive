@@ -1,4 +1,5 @@
 class EventTypes:
+    FOREGROUND_SAMPLED = "ForegroundSampled"
     WINDOW_CHANGED = "WindowChanged"
     HIGH_VELOCITY_TYPING = "HighVelocityTyping"
     BACKSPACE_BURST = "BackspaceBurst"

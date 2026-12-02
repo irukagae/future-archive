@@ -1,4 +1,11 @@
 {
+    "PredictionVerified_BrowserResearch": [
+        {
+            "behavior": "The forecast browser visit is confirmed. Subject settled in {current_app} after leaving the editor.",
+            "conclusion_label": "Working Hypothesis",
+            "conclusion_text": "Possible research following the input anomaly. A return to the editor would support that reading."
+        }
+    ],
     "PredictionRegistered": [
         {
             "behavior": "Recovered archives assign the following event a probability of {confidence}%: {expected_behavior}.",

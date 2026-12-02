@@ -173,17 +173,14 @@ class WindowMonitor:
 
     def poll(self):
         app_name, window_title, app_category = self.get_active_window_info()
+        self.event_bus.publish(EventTypes.FOREGROUND_SAMPLED, {
+            "app_name": app_name,
+            "category": app_category,
+        })
 
         if app_name and app_name != self.last_app_name:
             self.last_app_name = app_name
             self.last_window_title = window_title
-
-            # PUBLISH TO EVENT BUS INSTEAD OF PRINTING
-            self.event_bus.publish(EventTypes.WINDOW_CHANGED, {
-                "app_name": app_name,
-                "window_title": window_title,
-                "category": app_category
-            })
 
             return app_name, window_title, app_category
         return None, None, None
@@ -191,7 +188,10 @@ class WindowMonitor:
 
 # Temporary testing block updated to use local EventBus
 if __name__ == "__main__":
+    from src.observer.observer_engine import ObserverEngine
+
     test_bus = EventBus()
+    observer = ObserverEngine(test_bus, time.monotonic)
     test_bus.subscribe(EventTypes.WINDOW_CHANGED, lambda e, p: print(f"[{e}] {p}"))
 
     monitor = WindowMonitor(test_bus)

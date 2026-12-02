@@ -21,14 +21,14 @@ from src.ui.overlay import TemporalOverlay
 
 
 class SignalBridge(QObject):
-    transmission_ready = pyqtSignal(str)
+    transmission_ready = pyqtSignal(object)
     backend_failed = pyqtSignal(int)
 
 
 def run_backend(bridge, stop, idle_seconds):
-    def emit_transmission(text):
-        bridge.transmission_ready.emit(text)
-        print(text, flush=True)
+    def emit_transmission(transmission):
+        bridge.transmission_ready.emit(transmission)
+        print(transmission.text, flush=True)
 
     try:
         session = ArchiveSession(emit_transmission)

@@ -11,6 +11,7 @@ from src.core.temporal_memory import TemporalMemory
 from src.core.timeline import TimelineEngine
 from src.narrative.lore_engine import LoreEngine
 from src.narrative.template_engine import TemplateEngine
+from src.observer.observer_engine import ObserverEngine, Transmission
 
 
 def get_ordinal(n):
@@ -18,12 +19,12 @@ def get_ordinal(n):
     return str(n) + {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
 
 
-def create_transmission_subscriber(template_engine, timeline_engine, memory, lore_engine, emit_transmission):
+def create_transmission_subscriber(template_engine, timeline_engine, memory, lore_engine, observer, emit_transmission):
     last_stability = 85
 
     def subscriber(event_type, payload):
         nonlocal last_stability
-        if event_type in [EventTypes.TIMELINE_STABILITY_CHANGED, EventTypes.TIMELINE_STATE_CHANGED]:
+        if event_type in (EventTypes.FOREGROUND_SAMPLED, EventTypes.TIMELINE_STABILITY_CHANGED, EventTypes.TIMELINE_STATE_CHANGED):
             return
 
         header = "████████ TEMPORAL TRANSMISSION ████████"
@@ -97,7 +98,8 @@ def create_transmission_subscriber(template_engine, timeline_engine, memory, lor
             "dominant_sector": memory.get_most_visited_sector()
         })
 
-        transmission = template_engine.generate_transmission(specific_template_key, rich_payload)
+        observation = observer.observe(event_type, rich_payload, specific_template_key)
+        transmission = template_engine.generate_transmission(observation.template_key, observation.evidence)
         if not transmission:
             transmission = template_engine.generate_transmission(event_type, rich_payload)
 
@@ -106,7 +108,7 @@ def create_transmission_subscriber(template_engine, timeline_engine, memory, lor
             lines[0] = header
             transmission = "\n".join(lines)
             transmission = lore_engine.process(transmission, event_type, rich_payload)
-            emit_transmission(transmission)
+            emit_transmission(Transmission(transmission, observation))
 
         if not is_prediction_event:
             last_stability = new_stability
@@ -119,11 +121,12 @@ class ArchiveSession:
         templates_dir = Path(__file__).resolve().parents[1] / "data" / "templates"
         self.bus = EventBus()
         self.timeline = TimelineEngine(self.bus, clock)
-        memory = TemporalMemory(self.bus)
-        self.predictions = PredictionEngine(self.bus, memory, clock)
+        self.memory = TemporalMemory(self.bus)
+        self.predictions = PredictionEngine(self.bus, self.memory, clock)
+        self.observer = ObserverEngine(self.bus, clock)
         subscriber = create_transmission_subscriber(
-            TemplateEngine(templates_dir), self.timeline, memory,
-            LoreEngine(templates_dir), emit_transmission,
+            TemplateEngine(templates_dir), self.timeline, self.memory,
+            LoreEngine(templates_dir), self.observer, emit_transmission,
         )
         for name, event_type in vars(EventTypes).items():
             if name.isupper():

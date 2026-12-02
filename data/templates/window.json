@@ -1,9 +1,30 @@
 {
+    "WindowChanged_ForecastResearch": [
+        {
+            "behavior": "After the correction forecast, the subject settled in {current_app}.",
+            "conclusion_label": "Working Hypothesis",
+            "conclusion_text": "Possible research interval. The archive awaits a return to the editor."
+        }
+    ],
+    "WindowChanged_ResearchReturn": [
+        {
+            "behavior": "Subject returned to {current_app} after the forecast browser visit.",
+            "conclusion_label": "Continuity Record",
+            "conclusion_text": "The sequence is consistent with a research interval inside the coding session."
+        }
+    ],
+    "WindowChanged_Burst": [
+        {
+            "behavior": "The archive recorded a sequence of settled transitions: {sector_sequence}.",
+            "conclusion_label": "Observation",
+            "conclusion_text": "The latest destination is {current_app}. Intermediate observations have been consolidated."
+        }
+    ],
     "WindowChanged_coding_to_browser": [
         {
             "behavior": "Subject temporarily abandoned Coding Sector. Destination confirmed: {current_app}.",
             "conclusion_label": "Temporal Analysis",
-            "conclusion_text": "Likely research activity. Workflow divergence is assumed temporary. Monitoring for return to baseline."
+            "conclusion_text": "Browser activity confirmed. Purpose undetermined."
         }
     ],
     "WindowChanged_coding_to_media": [
@@ -15,9 +36,9 @@
     ],
     "WindowChanged_browser_to_coding": [
         {
-            "behavior": "Subject completed external knowledge acquisition and returned to {current_app}.",
+            "behavior": "Subject left the Browser Sector and entered {current_app}.",
             "conclusion_label": "Forecast",
-            "conclusion_text": "Research phase complete. Timeline expected to stabilize naturally as active development resumes."
+            "conclusion_text": "Editor activity resumed. The purpose of the preceding browser interval remains unconfirmed."
         }
     ],
     "WindowChanged": [
