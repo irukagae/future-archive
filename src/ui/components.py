@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QFrame
 from PyQt6.QtGui import QFont, QColor
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 
 
 class Theme:
@@ -75,7 +75,7 @@ class StabilityWidget(QWidget):
         val_label.setFont(Theme.get_font(20, bold=True))
         val_label.setStyleSheet(f"color: {color};")
 
-        delta_label = QLabel(f"({delta}%)")
+        delta_label = QLabel(f"({delta.rstrip('%')}%)")
         delta_label.setFont(Theme.get_font(12, bold=True))
         delta_label.setStyleSheet(f"color: {color};")
 
@@ -105,11 +105,15 @@ class TransmissionCard(QFrame):
         layout.setSpacing(16)
 
         # 1. Header
-        header = QLabel(parsed_data["header"])
+        self.headline = parsed_data["header"]
+        self.header = header = QLabel(self.headline)
         header_color = Theme.SEVERITY_COLORS.get(parsed_data["severity"], Theme.TEXT_PRIMARY)
         header.setFont(Theme.get_font(11, bold=True))
         header.setStyleSheet(f"color: {header_color}; letter-spacing: 2px;")
         layout.addWidget(header)
+        self.reveal_timer = QTimer(self)
+        self.reveal_timer.setInterval(28)
+        self.reveal_timer.timeout.connect(self._reveal_letter)
         layout.addWidget(Divider())
 
         # 2. Behavior
@@ -161,3 +165,16 @@ class TransmissionCard(QFrame):
             lore_label.setFont(Theme.get_font(9, bold=True))
             lore_layout.addWidget(lore_label)
             layout.addLayout(lore_layout)
+
+    def reveal_headline(self):
+        self.header.setText("")
+        self.reveal_timer.start()
+
+    def _reveal_letter(self):
+        self.header.setText(self.headline[:len(self.header.text()) + 1])
+        if self.header.text() == self.headline:
+            self.reveal_timer.stop()
+
+    def finish_headline(self):
+        self.reveal_timer.stop()
+        self.header.setText(self.headline)

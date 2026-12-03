@@ -1,116 +1,181 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout
-from PyQt6.QtCore import Qt, QPropertyAnimation, QParallelAnimationGroup, QTimer, QPoint, QEasingCurve, pyqtSignal
+from PyQt6.QtCore import (
+    QEasingCurve, QParallelAnimationGroup, QPoint, QPropertyAnimation, QSettings, Qt, QTimer, pyqtSignal,
+)
+from PyQt6.QtWidgets import QApplication, QLabel, QWidget
+
 from .components import TransmissionCard
 
 
+def corner_position(area, size, corner):
+    spare_x = max(0, area.width() - size.width())
+    spare_y = max(0, area.height() - size.height())
+    margin_x = min(40, spare_x // 2)
+    margin_y = min(40, spare_y // 2)
+    x = margin_x if corner.endswith("left") else spare_x - margin_x
+    y = spare_y - margin_y if corner.startswith("Bottom") else margin_y
+    return area.topLeft() + QPoint(x, y)
+
+
 class TemporalOverlay(QWidget):
-    # Signal emitted when the overlay is fully hidden and ready for a new command
     overlay_freed = pyqtSignal()
 
-    def __init__(self):
+    def __init__(self, settings=None):
         super().__init__()
-
+        self.settings = settings if settings is not None else QSettings("Future Archive", "Future Archive")
         self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint |
-            Qt.WindowType.WindowStaysOnTopHint |
-            Qt.WindowType.WindowTransparentForInput |
-            Qt.WindowType.Tool
+            Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint |
+            Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.current_card = None
         self.next_card_data = None
+        self.scaled_card = QLabel(self)
+        self.scaled_card.hide()
+        self.phase = "hidden"
 
-        self.setWindowOpacity(0.0)
-
-        # Animations
         self.anim_group = QParallelAnimationGroup(self)
         self.fade_anim = QPropertyAnimation(self, b"windowOpacity")
         self.slide_anim = QPropertyAnimation(self, b"pos")
-
-        self.fade_anim.setDuration(400)  # Faster fades for snappier UI
-        self.slide_anim.setDuration(600)
         self.slide_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-
         self.anim_group.addAnimation(self.fade_anim)
         self.anim_group.addAnimation(self.slide_anim)
-        self.anim_group.finished.connect(self._on_animation_finished)
-
-        # Hold Timer
+        self.anim_group.finished.connect(self._animation_finished)
         self.hold_timer = QTimer(self)
         self.hold_timer.setSingleShot(True)
         self.hold_timer.timeout.connect(self._start_fade_out)
 
+        app = QApplication.instance()
+        for screen in app.screens():
+            self._watch_screen(screen)
+        app.screenAdded.connect(self._watch_screen)
+        app.screenRemoved.connect(self.refresh_placement)
+        app.primaryScreenChanged.connect(self.refresh_placement)
+
+    def _watch_screen(self, screen):
+        screen.availableGeometryChanged.connect(self.refresh_placement)
+        self.refresh_placement()
+
+    def _place(self):
+        name = self.settings.value("screen", "")
+        app = QApplication.instance()
+        screen = next((item for item in app.screens() if item.name() == name), app.primaryScreen())
+        if screen is None:
+            return self.pos()
+        if self.screen() != screen:
+            self.setScreen(screen)
+        area = screen.availableGeometry()
+        card = self.current_card
+        card.ensurePolished()
+        card.adjustSize()
+        size = card.size()
+        if size.width() > area.width() or size.height() > area.height():
+            # Preserve the whole dossier on small or highly scaled displays.
+            card.finish_headline()
+            size = size.scaled(area.size(), Qt.AspectRatioMode.KeepAspectRatio)
+            pixmap = card.grab()
+            self.scaled_card.setPixmap(pixmap)
+            self.scaled_card.setScaledContents(True)
+            self.scaled_card.resize(size)
+            card.hide()
+            self.scaled_card.show()
+        else:
+            self.scaled_card.hide()
+            card.show()
+        self.setFixedSize(size)
+        corner = self.settings.value("corner", "Top right")
+        target = corner_position(area, size, corner)
+        self.move(target)
+        return target
+
+    def refresh_placement(self):
+        if self.phase == "hidden":
+            return
+        self.anim_group.stop()
+        self.current_card.finish_headline()
+        self._place()
+        if self.phase == "exiting":
+            self._finish_exit()
+        else:
+            self._hold()
+
     def display_card(self, parsed_data, duration_ms):
-        """Displays a card cleanly from an idle state."""
+        self.dismiss()
         self.current_duration = duration_ms
-
-        if self.current_card:
-            self.layout.removeWidget(self.current_card)
-            self.current_card.deleteLater()
-
         self.current_card = TransmissionCard(parsed_data)
-        self.layout.addWidget(self.current_card)
-
-        self.adjustSize()
-
-        screen = self.screen().availableGeometry()
-        target_x = screen.width() - self.width() - 40
-        target_y = 40
-        start_y = target_y + 20
-
-        self.move(target_x, start_y)
+        self.current_card.setParent(self)
+        self.phase = "entering"
+        target = self._place()
+        reduced = self.settings.value("reduce_motion", False, type=bool)
+        self.setWindowOpacity(1.0 if reduced else 0.0)
         self.show()
+        if reduced:
+            self._hold()
+            return
+        if parsed_data.get("animate_header") and self.scaled_card.isHidden():
+            self.current_card.reveal_headline()
+        area = self.screen().availableGeometry()
+        offset = min(20, max(0, area.bottom() - self.geometry().bottom()))
+        self._animate(target + QPoint(0, offset), target, 0.0, 1.0, 400, 600)
 
-        self.fade_anim.setStartValue(0.0)
-        self.fade_anim.setEndValue(1.0)
-        self.slide_anim.setStartValue(QPoint(target_x, start_y))
-        self.slide_anim.setEndValue(QPoint(target_x, target_y))
-
-        if self.slide_anim not in [self.anim_group.animationAt(i) for i in range(self.anim_group.animationCount())]:
-            self.anim_group.addAnimation(self.slide_anim)
-
+    def _animate(self, start, target, opacity, end_opacity, fade_ms, slide_ms):
+        self.anim_group.stop()
+        self.fade_anim.setDuration(fade_ms)
+        self.fade_anim.setStartValue(opacity)
+        self.fade_anim.setEndValue(end_opacity)
+        self.slide_anim.setDuration(slide_ms)
+        self.slide_anim.setStartValue(start)
+        self.slide_anim.setEndValue(target)
         self.anim_group.start()
 
     def interrupt_card(self, parsed_data, duration_ms):
-        """Crossfades the current card into a new card."""
-        if self.windowOpacity() == 0.0:
-            self.display_card(parsed_data, duration_ms)
-            return
-
         self.next_card_data = (parsed_data, duration_ms)
         self._start_fade_out()
 
     def force_finish(self):
-        """Instantly begins hiding the card. Discards any pending crossfades."""
         self.next_card_data = None
         self._start_fade_out()
 
     def _start_fade_out(self):
-        # Stop timers and active animations gracefully
+        if self.phase in ("hidden", "exiting"):
+            return
+        self.phase = "exiting"
+        self.hold_timer.stop()
+        if self.settings.value("reduce_motion", False, type=bool):
+            self._finish_exit()
+        else:
+            self._animate(self.pos(), self.pos(), self.windowOpacity(), 0.0, 400, 400)
+
+    def _animation_finished(self):
+        if self.phase == "entering":
+            self._hold()
+        elif self.phase == "exiting":
+            self._finish_exit()
+
+    def _hold(self):
+        self.phase = "holding"
+        self.setWindowOpacity(1.0)
+        factor = {"Short": 0.75, "Long": 1.5}.get(self.settings.value("reading_time"), 1.0)
+        self.hold_timer.start(round(self.current_duration * factor))
+
+    def _finish_exit(self):
+        following = self.next_card_data
+        self.dismiss()
+        if following:
+            self.display_card(*following)
+        else:
+            self.overlay_freed.emit()
+
+    def dismiss(self):
+        self.phase = "hidden"
         self.hold_timer.stop()
         self.anim_group.stop()
-
-        # We only want to fade out, no sliding down
-        self.anim_group.removeAnimation(self.slide_anim)
-
-        # Fade from current opacity to 0
-        self.fade_anim.setStartValue(self.windowOpacity())
-        self.fade_anim.setEndValue(0.0)
-        self.anim_group.start()
-
-    def _on_animation_finished(self):
-        if self.windowOpacity() == 1.0:
-            self.hold_timer.start(self.current_duration)
-        elif self.windowOpacity() == 0.0:
-            self.hide()
-            if self.next_card_data:
-                # Execute the crossfade
-                data, dur = self.next_card_data
-                self.next_card_data = None
-                self.display_card(data, dur)
-            else:
-                # Notify the manager the screen is empty
-                self.overlay_freed.emit()
+        self.next_card_data = None
+        self.hide()
+        self.scaled_card.clear()
+        self.scaled_card.hide()
+        if self.current_card is not None:
+            self.current_card.finish_headline()
+            self.current_card.hide()
+            self.current_card.deleteLater()
+            self.current_card = None

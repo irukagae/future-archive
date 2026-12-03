@@ -20,6 +20,7 @@ class IdleMonitor:
         self.idle_threshold = idle_threshold_seconds
         self.is_idle = False
         self.idle_start_time = 0.0
+        self.monitor_started = time.monotonic()
 
         self.last_input_info = LASTINPUTINFO()
         self.last_input_info.cbSize = ctypes.sizeof(LASTINPUTINFO)
@@ -41,7 +42,7 @@ class IdleMonitor:
         return " ".join(parts)
 
     def poll(self):
-        current_idle_seconds = self._get_idle_time_seconds()
+        current_idle_seconds = min(self._get_idle_time_seconds(), time.monotonic() - self.monitor_started)
         now = time.time()
 
         # PUBLISH IDLE STARTED

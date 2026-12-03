@@ -41,7 +41,22 @@ To try the live forecast, focus a scratch file in VS Code or PyCharm. After the 
 
 Daily mode detects idle after 60 seconds. Add `--demo` to use five seconds for idle demonstrations. Both modes use the same 90-second browser forecast. Press Ctrl+C in the launch terminal to quit.
 
-## Run the forecast checks
+## Desktop controls
+
+Right-click **Future Archive** in the Windows notification area. Windows may place the icon under the hidden-icons arrow. If the notification area is unavailable, open the **Future Archive controls** button instead.
+
+| Control | What it does |
+| --- | --- |
+| Preview transmission | Shows a sample forecast in the actual overlay, including while observation is paused. An important live transmission gets to finish first. |
+| Corner and Display | Moves the current card and future cards. Choose a named display or follow the primary display. If the preferred display disconnects, cards use the primary until the preferred display returns. |
+| Reading time | Sets the hold time to 75%, 100%, or 150% of the Observer’s duration. |
+| Reduce motion | Shows the whole card immediately and skips the slide, fade, and forecast headline reveal. Verdict headlines always appear in full. |
+| Pause or Resume observation | Stops the keyboard listener and polling, clears visible and queued cards, and freezes the forecast clock. Resume continues the same session with fresh sensor samples. |
+| Quit Future Archive | Stops the monitor worker and keyboard listener and closes the application. |
+
+Corner, display, reading time, and motion preferences are saved for your Windows account. The default is the top-right corner of the primary display. Cards stay click-through and leave keyboard focus in the underlying app.
+
+## Run the checks
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v

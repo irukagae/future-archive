@@ -40,6 +40,10 @@ class ObserverEngine:
         self.recent_switches = deque()
         bus.subscribe(EventTypes.FOREGROUND_SAMPLED, self._sample)
 
+    def reset_pending_switches(self):
+        self.candidate = None
+        self.recent_switches.clear()
+
     def _sample(self, event_type, sample):
         app = sample.get("app_name")
         if not app or app == self.accepted_app:

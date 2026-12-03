@@ -4,11 +4,12 @@ from src.core.event_bus import EventTypes
 
 
 class TemporalMemory:
-    def __init__(self, event_bus):
+    def __init__(self, event_bus, clock=time.monotonic):
         self.event_bus = event_bus
 
         # Session Time Tracking
-        self.session_start = time.time()
+        self.clock = clock
+        self.session_start = clock()
 
         # Location Context
         self.current_app = "System"
@@ -92,4 +93,4 @@ class TemporalMemory:
         return max(self.sector_visits, key=self.sector_visits.get)
 
     def get_session_duration_seconds(self):
-        return time.time() - self.session_start
+        return self.clock() - self.session_start

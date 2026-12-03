@@ -121,7 +121,7 @@ class ArchiveSession:
         templates_dir = Path(__file__).resolve().parents[1] / "data" / "templates"
         self.bus = EventBus()
         self.timeline = TimelineEngine(self.bus, clock)
-        self.memory = TemporalMemory(self.bus)
+        self.memory = TemporalMemory(self.bus, clock)
         self.predictions = PredictionEngine(self.bus, self.memory, clock)
         self.observer = ObserverEngine(self.bus, clock)
         subscriber = create_transmission_subscriber(

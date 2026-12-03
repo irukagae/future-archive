@@ -47,10 +47,13 @@ class KeyboardMonitor:
     def start(self):
         self.listener = keyboard.Listener(on_press=self.on_press)
         self.listener.start()
+        self.listener.wait()
 
     def stop(self):
         if self.listener:
             self.listener.stop()
+            self.listener.join()
+            self.listener = None
 
     def poll(self):
         now = time.time()
