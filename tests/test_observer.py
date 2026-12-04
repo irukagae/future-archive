@@ -88,6 +88,24 @@ class ObserverTests(unittest.TestCase):
         self.sample(70, "Spotify", "media")
         self.assertEqual([p.target_app for p in pending], ["VLC"])
 
+    def test_editor_to_mail_to_browser_forecast_expires(self):
+        self.sample(-1, "VS Code", "coding")
+        self.sample(0, "VS Code", "coding")
+        self.session.bus.publish(EventTypes.BACKSPACE_BURST, {"backspace_count": 6})
+        self.sample(10, "Mail", "communication")
+        self.sample(11, "Mail", "communication")
+        self.sample(20, "Firefox", "browser")
+        self.sample(21, "Firefox", "browser")
+        self.assertEqual(self.session.memory.prev_sector, "Communication")
+        self.assertEqual(self.session.memory.current_sector, "Browser")
+        self.sample(91, "Firefox", "browser")
+
+        forecasts = [message.observation for message in self.messages
+                     if message.observation.evidence.get("forecast_kind") == "browser_research"]
+        self.assertEqual([event.event_type for event in forecasts],
+                         [EventTypes.PREDICTION_REGISTERED, EventTypes.PREDICTION_AVERTED])
+        self.assertEqual(forecasts[0].evidence["prediction_id"], forecasts[1].evidence["prediction_id"])
+
     def test_browser_context_requires_a_matching_forecast(self):
         transmissions = []
         replay("on-time", lambda _, message: transmissions.append(message))
