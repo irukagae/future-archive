@@ -45,6 +45,49 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(observation.event_type, EventTypes.WINDOW_CHANGED)
         self.assertEqual(observation.evidence["dwell_seconds"], 1)
 
+    def test_two_correction_bursts_one_browser_visit_one_verdict(self):
+        self.sample(-1, "VS Code", "coding")
+        self.sample(0, "VS Code", "coding")
+        burst = {"backspace_count": 6}
+        self.session.bus.publish(EventTypes.BACKSPACE_BURST, burst)
+        self.now = 61  # The cooldown has elapsed, but the first forecast is still live.
+        self.session.bus.publish(EventTypes.BACKSPACE_BURST, burst)
+        self.sample(64, "Firefox", "browser")
+        self.sample(65, "Firefox", "browser")
+        self.sample(152, "Firefox", "browser")  # Past both potential deadlines.
+
+        events = [m.observation for m in self.messages if m.observation.evidence.get("forecast_kind") == "browser_research"]
+        self.assertEqual([e.event_type for e in events],
+                         [EventTypes.PREDICTION_REGISTERED, EventTypes.PREDICTION_VERIFIED])
+        self.assertEqual(events[0].evidence["prediction_id"], events[1].evidence["prediction_id"])
+        self.assertFalse(self.session.predictions.pending_predictions)
+
+    def test_duplicate_trigger_preserves_deadline_and_allows_new_forecast_after_expiry(self):
+        self.sample(-1, "VS Code", "coding")
+        self.sample(0, "VS Code", "coding")
+        self.session.bus.publish(EventTypes.BACKSPACE_BURST, {"backspace_count": 6})
+        self.now = 61
+        self.session.bus.publish(EventTypes.HIGH_VELOCITY_TYPING, {"current_kpm": 300})
+        self.now = 91
+        self.session.poll()
+        self.assertFalse(self.session.predictions.pending_predictions)
+        self.session.bus.publish(EventTypes.BACKSPACE_BURST, {"backspace_count": 6})
+        kinds = [m.observation.event_type for m in self.messages if m.observation.evidence.get("forecast_kind") == "browser_research"]
+        self.assertEqual(kinds, [EventTypes.PREDICTION_REGISTERED, EventTypes.PREDICTION_AVERTED,
+                                 EventTypes.PREDICTION_REGISTERED])
+
+    def test_media_forecasts_for_different_apps_can_overlap(self):
+        for seconds, app in [(0, "Spotify"), (2, "VLC"), (4, "Spotify"), (6, "VLC")]:
+            self.sample(seconds, app, "media")
+            self.sample(seconds + 1, app, "media")
+        self.sample(67, "VS Code", "coding")
+        self.sample(68, "VS Code", "coding")
+        pending = self.session.predictions.pending_predictions
+        self.assertEqual([p.target_app for p in pending], ["Spotify", "VLC"])
+        self.sample(69, "Spotify", "media")
+        self.sample(70, "Spotify", "media")
+        self.assertEqual([p.target_app for p in pending], ["VLC"])
+
     def test_browser_context_requires_a_matching_forecast(self):
         transmissions = []
         replay("on-time", lambda _, message: transmissions.append(message))
