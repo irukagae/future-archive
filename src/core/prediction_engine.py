@@ -23,9 +23,10 @@ class PendingPrediction:
 
 
 class PredictionEngine:
-    def __init__(self, event_bus, memory, clock=time.monotonic):
+    def __init__(self, event_bus, memory, clock=time.monotonic, observer=None):
         self.event_bus = event_bus
         self.memory = memory
+        self.observer = observer
         self.clock = clock
         self.pending_predictions = []
 
@@ -74,6 +75,8 @@ class PredictionEngine:
         # Heuristic 1: The Frustration Loop
         # If typing fast or deleting rapidly, predict they will seek external help (Browser)
         if event_type in [EventTypes.BACKSPACE_BURST, EventTypes.HIGH_VELOCITY_TYPING]:
+            if self.observer is not None and self.observer.focus_uncertain:
+                return
             if self.memory.current_sector == "Coding":
                 new_pred = PendingPrediction(
                     creation_time=now,

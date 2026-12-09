@@ -33,6 +33,7 @@ class ObserverEngine:
         self.bus = bus
         self.clock = clock
         self.accepted_app = None
+        self.focus_uncertain = False
         self.candidate = None
         self.candidate_since = 0
         self.browser_forecast_matched = False
@@ -42,10 +43,12 @@ class ObserverEngine:
 
     def reset_pending_switches(self):
         self.candidate = None
+        self.focus_uncertain = True
         self.recent_switches.clear()
 
     def _sample(self, event_type, sample):
         app = sample.get("app_name")
+        self.focus_uncertain = not app or app != self.accepted_app
         if not app or app == self.accepted_app:
             self.candidate = None
             return
@@ -57,6 +60,7 @@ class ObserverEngine:
         if now - self.candidate_since >= self.settle_seconds:
             self.candidate = None
             self.accepted_app = app
+            self.focus_uncertain = False
             self.bus.publish(EventTypes.WINDOW_CHANGED, {
                 "app_name": app,
                 "category": sample["category"],

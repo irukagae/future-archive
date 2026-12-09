@@ -122,8 +122,8 @@ class ArchiveSession:
         self.bus = EventBus()
         self.timeline = TimelineEngine(self.bus, clock)
         self.memory = TemporalMemory(self.bus, clock)
-        self.predictions = PredictionEngine(self.bus, self.memory, clock)
         self.observer = ObserverEngine(self.bus, clock)
+        self.predictions = PredictionEngine(self.bus, self.memory, clock, self.observer)
         subscriber = create_transmission_subscriber(
             TemplateEngine(templates_dir), self.timeline, self.memory,
             LoreEngine(templates_dir), self.observer, emit_transmission,

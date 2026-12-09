@@ -15,6 +15,7 @@ class WindowMonitor:
     def __init__(self, event_bus):
         self.event_bus = event_bus
         self.last_app_name = None
+        self.sampled_hwnd = None
         self.last_window_title = None
 
         self.app_name_map = {
@@ -157,6 +158,7 @@ class WindowMonitor:
         }
 
     def get_active_window_info(self):
+        self.sampled_hwnd = None
         try:
             hwnd = win32gui.GetForegroundWindow()
             if hwnd:
@@ -166,6 +168,7 @@ class WindowMonitor:
                 app_name = self.app_name_map.get(raw_app_name, raw_app_name)
                 window_title = win32gui.GetWindowText(hwnd)
                 app_category = self.app_categories.get(app_name, "unknown")
+                self.sampled_hwnd = hwnd
                 return app_name, window_title, app_category
         except (psutil.NoSuchProcess, psutil.AccessDenied, Exception):
             pass

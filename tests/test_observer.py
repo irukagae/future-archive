@@ -45,6 +45,25 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(observation.event_type, EventTypes.WINDOW_CHANGED)
         self.assertEqual(observation.evidence["dwell_seconds"], 1)
 
+    def test_typing_during_browser_switch_cannot_predict_that_switch(self):
+        self.sample(0, "VS Code", "coding")
+        self.sample(1, "VS Code", "coding")
+        self.sample(2, "Firefox", "browser")
+        self.session.bus.publish(EventTypes.BACKSPACE_BURST, {"backspace_count": 6})
+        self.session.bus.publish(EventTypes.HIGH_VELOCITY_TYPING, {"current_kpm": 300})
+        self.sample(3, "Firefox", "browser")
+        self.assertFalse(any(m.observation.evidence.get("forecast_kind") for m in self.messages))
+
+    def test_unavailable_focus_blocks_typing_forecast_until_editor_returns(self):
+        self.sample(0, "VS Code", "coding")
+        self.sample(1, "VS Code", "coding")
+        self.sample(2, None, None)
+        self.session.bus.publish(EventTypes.HIGH_VELOCITY_TYPING, {"current_kpm": 300})
+        self.assertFalse(self.session.predictions.pending_predictions)
+        self.sample(3, "VS Code", "coding")
+        self.session.bus.publish(EventTypes.HIGH_VELOCITY_TYPING, {"current_kpm": 300})
+        self.assertEqual(len(self.session.predictions.pending_predictions), 1)
+
     def test_two_correction_bursts_one_browser_visit_one_verdict(self):
         self.sample(-1, "VS Code", "coding")
         self.sample(0, "VS Code", "coding")

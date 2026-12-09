@@ -4,6 +4,7 @@ import signal
 import sys
 import threading
 import time
+import win32gui
 from pathlib import Path
 
 # Keep existing IDE configurations that run this file directly working.
@@ -71,13 +72,13 @@ class ObservationRunner(QObject):
     def _run(self):
         try:
             window = WindowMonitor(self.session.bus)
-            keyboard = KeyboardMonitor(self.session.bus)
+            keyboard = KeyboardMonitor(self.session.bus, foreground_window=win32gui.GetForegroundWindow)
             idle = IdleMonitor(self.session.bus, idle_threshold_seconds=self.idle_seconds)
             keyboard.start()
             try:
                 while not self.stop_event.is_set():
                     window.poll()
-                    keyboard.poll()
+                    keyboard.poll(None if self.session.observer.focus_uncertain else window.sampled_hwnd)
                     idle.poll()
                     self.session.poll()
                     self.stop_event.wait(0.5)
