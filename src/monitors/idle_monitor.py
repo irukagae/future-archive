@@ -28,7 +28,8 @@ class IdleMonitor:
     def _get_idle_time_seconds(self):
         if ctypes.windll.user32.GetLastInputInfo(ctypes.byref(self.last_input_info)):
             tick_count = ctypes.windll.kernel32.GetTickCount()
-            idle_time_ms = tick_count - self.last_input_info.dwTime
+            # Both ticks are 32-bit milliseconds. Subtract modulo 2**32 across rollover.
+            idle_time_ms = (tick_count - self.last_input_info.dwTime) & 0xFFFF_FFFF
             return idle_time_ms / 1000.0
         return 0.0
 
