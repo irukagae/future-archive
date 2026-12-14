@@ -2,6 +2,24 @@
 
 Future Archive turns app switches, typing activity, and idle time into transmissions from 21 years in the future. A burst of corrections in a coding app can trigger a forecast that you will open a browser. The archive verifies the forecast or records a timeline deviation. It counts keystrokes and their timing without storing typed characters.
 
+## Install Future Archive v1 on Windows
+
+Run `FutureArchive-v1.0.0-Windows-x64-Setup.exe` on 64-bit Windows 10 or 11. Setup installs the app for your Windows account and creates a Start menu shortcut. Python and the app dependencies are included. Open **Future Archive** from Start, right-click its notification area icon, and choose **Preview transmission** to try a card. Choose **Quit Future Archive** to exit. To remove it, select **Future Archive** in Windows **Installed apps**.
+
+## Build and test the installer
+
+On an x64 Windows build machine, set up the Python environment described under **Run the Windows desktop overlay** and install Inno Setup 6 (build tested with 6.7.4). From the repository root, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install PyInstaller==6.22.3
+.\packaging\windows\build.ps1
+.\packaging\windows\test-installer.ps1
+```
+
+If Inno Setup is in a custom location, pass `-Compiler 'C:\path\to\ISCC.exe'` to the build script. Distribute the single setup executable in `dist`. The adjacent `dist\FutureArchive` directory is the input to Inno Setup.
+
+Run the installer test in 64-bit PowerShell under a Windows account without an existing Future Archive installation. It installs into a temporary directory, checks the Start menu shortcut and uninstall registration, and renders a replayed forecast with Python removed from the process search path. It then starts the live app briefly, checks where its runtime libraries were loaded from, stops that test process and uninstalls the app.
+
 ## Run the forecast replay
 
 From the repository root in PowerShell, use the project environment to run all five scenarios. For a fresh checkout, create the environment as described below. The replay feeds synthetic foreground samples to the same Observer used by the overlay. It needs only Python and runs without opening the overlay or starting desktop monitors.
