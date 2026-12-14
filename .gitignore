@@ -20,7 +20,8 @@ __pycache__/
 # Distribution / packaging
 # ==========================================
 build/
-dist/
+# PyInstaller bundles runtime dependencies here.
+/dist/**/_internal/
 *.egg-info/
 .eggs/
 *.egg
