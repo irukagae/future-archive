@@ -1,7 +1,9 @@
 """Event processing shared by the desktop app and the synthetic forecast replay."""
 
 import datetime
+import logging
 import random
+import sqlite3
 import time
 from pathlib import Path
 
@@ -19,7 +21,8 @@ def get_ordinal(n):
     return str(n) + {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
 
 
-def create_transmission_subscriber(template_engine, timeline_engine, memory, lore_engine, observer, emit_transmission):
+def create_transmission_subscriber(template_engine, timeline_engine, memory, lore_engine, observer, emit_transmission,
+                                   history=None):
     last_stability = 85
 
     def subscriber(event_type, payload):
@@ -77,6 +80,14 @@ def create_transmission_subscriber(template_engine, timeline_engine, memory, lor
         future_date = now.replace(year=now.year + 21, day=day)
 
         rich_payload = dict(payload)
+        if history is not None and event_type in history.outcomes:
+            try:
+                prior_day = history.record(event_type, payload.get("forecast_kind"))
+            except (OSError, sqlite3.Error):
+                logging.exception("Could not save the forecast to local history")
+            else:
+                if prior_day:
+                    rich_payload["previous_verdict_date"] = prior_day
         rich_payload.update({
             "tx_id": f"TR-83B-{random.randint(10000, 99999)}",
             "future_date": future_date.strftime("%d %B %Y"),
@@ -117,7 +128,7 @@ def create_transmission_subscriber(template_engine, timeline_engine, memory, lor
 
 
 class ArchiveSession:
-    def __init__(self, emit_transmission, clock=time.monotonic):
+    def __init__(self, emit_transmission, clock=time.monotonic, history=None):
         templates_dir = Path(__file__).resolve().parents[1] / "data" / "templates"
         self.bus = EventBus()
         self.timeline = TimelineEngine(self.bus, clock)
@@ -126,7 +137,7 @@ class ArchiveSession:
         self.predictions = PredictionEngine(self.bus, self.memory, clock, self.observer)
         subscriber = create_transmission_subscriber(
             TemplateEngine(templates_dir), self.timeline, self.memory,
-            LoreEngine(templates_dir), self.observer, emit_transmission,
+            LoreEngine(templates_dir), self.observer, emit_transmission, history,
         )
         for name, event_type in vars(EventTypes).items():
             if name.isupper():

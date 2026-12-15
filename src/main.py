@@ -1,6 +1,8 @@
 import argparse
 import logging
+import os
 import signal
+import sqlite3
 import sys
 import threading
 import time
@@ -12,9 +14,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PyQt6.QtCore import QObject, QSettings, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from src.backend import ArchiveSession
+from src.core.archive_history import ArchiveHistory
 from src.monitors.idle_monitor import IdleMonitor
 from src.monitors.keyboard_monitor import KeyboardMonitor
 from src.monitors.window_monitor import WindowMonitor
@@ -28,14 +31,15 @@ class ObservationRunner(QObject):
     backend_failed = pyqtSignal(int)
     _queued = pyqtSignal(object, object)
 
-    def __init__(self, idle_seconds):
+    def __init__(self, idle_seconds, history=None):
         super().__init__()
         self.idle_seconds = idle_seconds
         self.paused_at = time.monotonic()
         self.paused_seconds = 0.0
         self.worker = None
         self.stop_event = threading.Event()
-        self.session = ArchiveSession(self._publish, clock=self.active_time)
+        self.history = history
+        self.session = ArchiveSession(self._publish, clock=self.active_time, history=history)
         self._queued.connect(self._deliver)
 
     def active_time(self):
@@ -62,6 +66,16 @@ class ObservationRunner(QObject):
 
     def _publish(self, transmission):
         self._queued.emit(self.stop_event, transmission)
+
+    def erase_history(self):
+        was_running = self.worker is not None
+        self.stop()
+        try:
+            self.history.erase()
+            self.session = ArchiveSession(self._publish, clock=self.active_time, history=self.history)
+        finally:
+            if was_running:
+                self.start()
 
     @pyqtSlot(object, object)
     def _deliver(self, source, transmission):
@@ -100,12 +114,23 @@ def main():
     settings = QSettings("Future Archive", "Future Archive")
     overlay = TemporalOverlay(settings)
     manager = NotificationManager(overlay)
-    runner = ObservationRunner(5 if args.demo else 60)
+    history = ArchiveHistory(Path(os.environ["LOCALAPPDATA"]) / "Future Archive" / "archive.sqlite3")
+    runner = ObservationRunner(5 if args.demo else 60, history)
     runner.transmission_ready.connect(manager.process_transmission)
     runner.backend_failed.connect(app.exit)
     controls = DesktopControls(app, settings)
     controls.preferences_changed.connect(overlay.refresh_placement)
     controls.preview_requested.connect(manager.preview)
+
+    def erase_history():
+        try:
+            runner.erase_history()
+        except (OSError, sqlite3.Error) as error:
+            QMessageBox.warning(None, "Future Archive", f"Could not erase the archive.\n{error}")
+        else:
+            manager.clear()
+
+    controls.erase_requested.connect(erase_history)
 
     def set_paused(paused):
         manager.clear()

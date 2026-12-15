@@ -1,12 +1,13 @@
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtGui import QActionGroup
-from PyQt6.QtWidgets import QMenu, QStyle, QSystemTrayIcon, QToolButton
+from PyQt6.QtWidgets import QMenu, QMessageBox, QStyle, QSystemTrayIcon, QToolButton
 
 
 class DesktopControls(QObject):
     preferences_changed = pyqtSignal()
     preview_requested = pyqtSignal()
     pause_changed = pyqtSignal(bool)
+    erase_requested = pyqtSignal()
 
     def __init__(self, app, settings):
         super().__init__(app)
@@ -30,6 +31,7 @@ class DesktopControls(QObject):
         motion.setChecked(settings.value("reduce_motion", False, type=bool))
         motion.toggled.connect(lambda enabled: self._save("reduce_motion", enabled))
         self.menu.addSeparator()
+        self.menu.addAction("Erase archive history…", self._confirm_erase)
         self.menu.addAction("Quit Future Archive", app.quit)
 
         icon = app.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
@@ -52,6 +54,15 @@ class DesktopControls(QObject):
         self.settings.setValue(key, value)
         self.settings.sync()
         self.preferences_changed.emit()
+
+    def _confirm_erase(self):
+        answer = QMessageBox.question(
+            None, "Erase archive history?",
+            "Delete all saved forecast counts and start a fresh session? Your display preferences will be kept.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.erase_requested.emit()
 
     def _choices(self, menu, key, choices, default):
         group = QActionGroup(menu)

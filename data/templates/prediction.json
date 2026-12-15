@@ -1,4 +1,11 @@
 {
+    "PredictionVerified_BrowserHistory": [
+        {
+            "behavior": "The editor gave way to the browser just as forecast. The archive holds an earlier match dated {previous_verdict_date}.",
+            "conclusion_label": "Historical Record",
+            "conclusion_text": "Two dated entries now describe the same crossing. Both forecasts were on file before the subject switched."
+        }
+    ],
     "PredictionVerified_BrowserResearch": [
         {
             "behavior": "The forecast browser visit is confirmed. Subject settled in {current_app} after leaving the editor.",

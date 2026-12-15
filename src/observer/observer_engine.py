@@ -75,7 +75,8 @@ class ObserverEngine:
             # Prediction resolution runs synchronously inside the accepted switch.
             self.browser_forecast_matched = True
             if evidence["prev_sector"] == "Coding":
-                template_key = "PredictionVerified_BrowserResearch"
+                template_key = ("PredictionVerified_BrowserHistory" if evidence.get("previous_verdict_date")
+                                else "PredictionVerified_BrowserResearch")
         if event_type == EventTypes.WINDOW_CHANGED:
             context = self._window_context(evidence)
             if context:

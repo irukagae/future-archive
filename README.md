@@ -61,6 +61,12 @@ Daily mode detects idle after 60 seconds. Add `--demo` to use five seconds for i
 
 ## Desktop controls
 
+The v2 development build keeps a local forecast history in `%LOCALAPPDATA%\Future Archive\archive.sqlite3`. Each row holds a local calendar date, a forecast kind, a verified or averted outcome, and a count. Typed characters, window titles, app names, and file paths are excluded. A new session starts with stability 85.
+
+The first verified coding-to-browser forecast on a day cites the most recent earlier date with a verified match, when one exists. Later matches that day receive the ordinary verdict, including after restarting. Choose **Erase archive history…** in the tray menu to clear the counts and start a fresh session. This keeps display preferences and the current pause setting.
+
+Run `.\.venv\Scripts\python.exe -m src.replay cross-day` to replay three sessions across two simulated dates using a temporary database.
+
 Right-click **Future Archive** in the Windows notification area. Windows may place the icon under the hidden-icons arrow. If the notification area is unavailable, open the **Future Archive controls** button instead.
 
 | Control | What it does |

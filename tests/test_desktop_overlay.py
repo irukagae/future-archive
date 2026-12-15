@@ -7,9 +7,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from PyQt6.QtCore import QSettings, Qt
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from src.main import ObservationRunner
+from src.core.archive_history import ArchiveHistory
 from src.replay import replay
 from src.ui.desktop_controls import DesktopControls
 from src.ui.notification_manager import NotificationManager
@@ -85,6 +86,24 @@ class DesktopOverlayTests(unittest.TestCase):
         self.assertEqual(self.overlay.screen(), self.app.primaryScreen())
         self.assertEqual(self.settings.value("screen"), "disconnected")
         self.assertTrue(self.overlay.scaled_card.isHidden())
+
+    def test_erase_menu_resets_paused_session_only_after_confirmation(self):
+        history = ArchiveHistory(Path(self.path).with_suffix(".sqlite3"))
+        runner = ObservationRunner(60, history)
+        replay("on-time", history=history)
+        self.controls.erase_requested.connect(runner.erase_history)
+        self.action(self.controls.menu, "Reduce motion").trigger()
+        old_session = runner.session
+        erase = self.action(self.controls.menu, "Erase archive history…")
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            erase.trigger()
+        self.assertIs(old_session, runner.session)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            erase.trigger()
+        self.assertIsNot(old_session, runner.session)
+        self.assertEqual(runner.session.timeline.score, 85)
+        self.assertIsNone(runner.worker)
+        self.assertTrue(self.settings.value("reduce_motion", type=bool))
 
     def test_motion_and_preview_yield_to_live_verdict(self):
         self.manager.preview()
