@@ -3,10 +3,12 @@ import os
 import tempfile
 import threading
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import QPoint, QSettings, Qt
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from src.main import ObservationRunner
@@ -126,6 +128,49 @@ class DesktopOverlayTests(unittest.TestCase):
         self.manager.clear()
         self.assertFalse(self.overlay.isVisible())
         self.assertFalse(self.overlay.hold_timer.isActive())
+
+    def test_story_waits_for_visible_verdict_and_fits_scaled_display(self):
+        history = ArchiveHistory(Path(self.path).with_suffix(".sqlite3"), today=lambda: date(2026, 1, 7))
+        overlay = TemporalOverlay(self.settings)
+        manager = NotificationManager(overlay, history)
+        self.addCleanup(manager.clear)
+        self.settings.setValue("screen", "Small")
+        verdicts = []
+        replay("on-time", lambda _, tx: verdicts.append(tx) if tx.observation.event_type == "PredictionVerified"
+               else None, history=history)
+        verdict, = verdicts
+        manager.process_transmission(verdict)
+        manager.process_transmission(verdict)
+        self.assertEqual(overlay.phase, "entering")
+        self.assertEqual(len(manager.queue), 1)
+        manager.clear()
+        manager.preview()
+        manager.clear()
+        manager.process_transmission(verdict)
+        for _ in range(40):
+            if overlay.phase == "holding":
+                break
+            QTest.qWait(50)
+        self.assertEqual(overlay.phase, "holding")
+        self.assertIn("Intake", overlay.current_card.lore_label.text())
+        image = overlay.scaled_card.pixmap().toImage()
+        card = overlay.current_card
+        label = card.lore_label
+        origin = label.mapTo(card, QPoint(0, 0))
+        self.assertTrue(card.rect().contains(label.rect().translated(origin)))
+        ratio = image.devicePixelRatio()
+        ink = any(
+            image.pixelColor(x, y).name() == "#a79ce5"
+            for y in range(int(origin.y() * ratio), int((origin.y() + label.height()) * ratio))
+            for x in range(int(origin.x() * ratio), int((origin.x() + label.width()) * ratio))
+        )
+        self.assertTrue(ink, "Scaled verdict omitted the story text")
+        self.assertTrue(overlay.screen().availableGeometry().contains(overlay.geometry()))
+        manager.clear()
+        self.settings.setValue("reduce_motion", True)
+        manager.process_transmission(verdict)
+        label = overlay.current_card.lore_label
+        self.assertFalse(label and "Incident 2047 / Intake" in label.text())
 
     def test_pause_releases_monitors_freezes_clock_and_rejects_old_deliveries(self):
         ready = threading.Event()

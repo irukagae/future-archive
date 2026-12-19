@@ -81,11 +81,13 @@ def create_transmission_subscriber(template_engine, timeline_engine, memory, lor
 
         rich_payload = dict(payload)
         if history is not None and event_type in history.outcomes:
+            verdict_day = history.today()
             try:
-                prior_day = history.record(event_type, payload.get("forecast_kind"))
+                prior_day = history.record(event_type, payload.get("forecast_kind"), day=verdict_day)
             except (OSError, sqlite3.Error):
                 logging.exception("Could not save the forecast to local history")
             else:
+                rich_payload["verdict_date"] = verdict_day.isoformat()
                 if prior_day:
                     rich_payload["previous_verdict_date"] = prior_day
         rich_payload.update({

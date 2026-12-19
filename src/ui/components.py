@@ -155,16 +155,23 @@ class TransmissionCard(QFrame):
         layout.addLayout(meta_layout)
 
         # 6. Lore Fragment (Only added if present)
+        self.lore_label = None
         if parsed_data["lore"]:
+            self.set_lore(parsed_data["lore"])
+
+    def set_lore(self, text):
+        if self.lore_label is None:
+            layout = self.layout()
             layout.addSpacing(8)
             layout.addWidget(Divider(style="dashed"))
             lore_layout = QVBoxLayout()
             lore_layout.setSpacing(4)
             lore_layout.addWidget(SectionTitle("RESTRICTED METADATA"))
-            lore_label = BodyText(parsed_data["lore"], color="#A79CE5")  # Subtle purple tint
-            lore_label.setFont(Theme.get_font(9, bold=True))
-            lore_layout.addWidget(lore_label)
+            self.lore_label = BodyText("", color="#A79CE5")
+            self.lore_label.setFont(Theme.get_font(9, bold=True))
+            lore_layout.addWidget(self.lore_label)
             layout.addLayout(lore_layout)
+        self.lore_label.setText(text)
 
     def reveal_headline(self):
         self.header.setText("")

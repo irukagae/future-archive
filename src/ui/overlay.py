@@ -18,6 +18,7 @@ def corner_position(area, size, corner):
 
 class TemporalOverlay(QWidget):
     overlay_freed = pyqtSignal()
+    card_held = pyqtSignal(object)
 
     def __init__(self, settings=None):
         super().__init__()
@@ -101,6 +102,7 @@ class TemporalOverlay(QWidget):
 
     def display_card(self, parsed_data, duration_ms):
         self.dismiss()
+        self.story_verdict = parsed_data.get("story_verdict")
         self.current_duration = duration_ms
         self.current_card = TransmissionCard(parsed_data)
         self.current_card.setParent(self)
@@ -155,8 +157,16 @@ class TemporalOverlay(QWidget):
     def _hold(self):
         self.phase = "holding"
         self.setWindowOpacity(1.0)
+        if self.story_verdict is not None:
+            verdict = self.story_verdict
+            self.story_verdict = None
+            self.card_held.emit(verdict)
         factor = {"Short": 0.75, "Long": 1.5}.get(self.settings.value("reading_time"), 1.0)
         self.hold_timer.start(round(self.current_duration * factor))
+
+    def show_lore(self, fragment):
+        self.current_card.set_lore(fragment)
+        self._place()
 
     def _finish_exit(self):
         following = self.next_card_data
@@ -167,6 +177,7 @@ class TemporalOverlay(QWidget):
             self.overlay_freed.emit()
 
     def dismiss(self):
+        self.story_verdict = None
         self.phase = "hidden"
         self.hold_timer.stop()
         self.anim_group.stop()

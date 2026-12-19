@@ -58,7 +58,7 @@ class DesktopControls(QObject):
     def _confirm_erase(self):
         answer = QMessageBox.question(
             None, "Erase archive history?",
-            "Delete all saved forecast counts and start a fresh session? Your display preferences will be kept.",
+            "Delete saved forecast counts and story progress, and start a fresh session? Your display preferences will be kept.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
         )
         if answer == QMessageBox.StandardButton.Yes:

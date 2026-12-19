@@ -44,10 +44,26 @@ def replay(scenario, on_transmission=None, *, history=None):
     return cards
 
 
+def replay_incident_session(history, scenario, show_fragment):
+    def present(_, transmission):
+        history.present_incident(transmission.observation, show_fragment)
+
+    replay(scenario, present, history=history)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scenario", choices=[*BROWSER_VISITS, "cross-day", "all"], default="all", nargs="?")
+    parser.add_argument("scenario", choices=[*BROWSER_VISITS, "cross-day", "incident-2047", "all"],
+                        default="all", nargs="?")
     args = parser.parse_args()
+    if args.scenario == "incident-2047":
+        with TemporaryDirectory() as directory:
+            for day, scenario in [(7, "on-time"), (8, "on-time"), (9, "stay")]:
+                session_day = date(2026, 1, day)
+                history = ArchiveHistory(Path(directory) / "archive.sqlite3", today=lambda: session_day)
+                print(f"\n[{session_day} / {scenario}]")
+                replay_incident_session(history, scenario, print)
+        return
     if args.scenario == "cross-day":
         with TemporaryDirectory() as directory:
             for day in (date(2026, 1, 7), date(2026, 1, 7), date(2026, 1, 8)):

@@ -1,3 +1,6 @@
+import logging
+import sqlite3
+
 from PyQt6.QtCore import QObject, pyqtSlot
 
 from src.core.event_bus import EventTypes
@@ -6,9 +9,12 @@ from .parser import TransmissionParser
 
 
 class NotificationManager(QObject):
-    def __init__(self, overlay):
+    def __init__(self, overlay, history=None):
         super().__init__()
         self.overlay = overlay
+        self.history = history
+        if history is not None:
+            overlay.card_held.connect(self._present_story)
         self.overlay.overlay_freed.connect(self._on_overlay_freed)
         self.current_priority = None
         self.queue = []
@@ -43,6 +49,8 @@ class NotificationManager(QObject):
         parsed_data["animate_header"] = transmission.observation.event_type == EventTypes.PREDICTION_REGISTERED
         priority = transmission.observation.priority
         duration = transmission.observation.duration_ms
+        if self.history is not None and transmission.observation.event_type in self.history.outcomes:
+            parsed_data["story_verdict"] = transmission.observation
 
         if priority >= Priority.HIGH:
             # High/Critical always get queued to ensure they are seen
@@ -66,6 +74,13 @@ class NotificationManager(QObject):
                 # Screen is idle
                 self.current_priority = priority
                 self.overlay.display_card(parsed_data, duration)
+
+    @pyqtSlot(object)
+    def _present_story(self, verdict):
+        try:
+            self.history.present_incident(verdict, self.overlay.show_lore)
+        except (OSError, sqlite3.Error):
+            logging.exception("Could not load or save Incident 2047 progress")
 
     @pyqtSlot()
     def _on_overlay_freed(self):
